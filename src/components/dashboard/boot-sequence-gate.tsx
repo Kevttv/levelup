@@ -62,17 +62,47 @@ export function BootSequenceGate({
     [lines],
   );
 
-  const bootAlreadySeen = hasBootRun(sessionKey);
-
-  const [visibleLines, setVisibleLines] = useState(
-    bootAlreadySeen ? activeLines.length : 0,
-  );
-  const [progress, setProgress] = useState(bootAlreadySeen ? 100 : 0);
-  const [stage, setStage] = useState<BootStage>(bootAlreadySeen ? "done" : "loading");
+  const [visibleLines, setVisibleLines] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState<BootStage>("loading");
 
   useEffect(() => {
-    if (bootAlreadySeen) {
-      return undefined;
+    if (hasBootRun(sessionKey)) {
+      const replayDurationMs = Math.max(780, Math.min(1200, Math.floor(durationMs * 0.32)));
+
+      const replayLineTimer = window.setInterval(() => {
+        setVisibleLines((current) => {
+          if (current >= activeLines.length) {
+            return current;
+          }
+
+          return current + 1;
+        });
+      }, 120);
+
+      const replayProgressTimer = window.setInterval(() => {
+        setProgress((current) => {
+          const stepped = current + (Math.random() * 7 + 5);
+          return Math.min(96, stepped);
+        });
+      }, 70);
+
+      const replayFinishTimer = window.setTimeout(() => {
+        setVisibleLines(activeLines.length);
+        setProgress(100);
+        setStage("finishing");
+      }, replayDurationMs);
+
+      const replayCloseTimer = window.setTimeout(() => {
+        setStage("done");
+      }, replayDurationMs + 380);
+
+      return () => {
+        window.clearInterval(replayLineTimer);
+        window.clearInterval(replayProgressTimer);
+        window.clearTimeout(replayFinishTimer);
+        window.clearTimeout(replayCloseTimer);
+      };
     }
 
     const lineStepMs = Math.max(250, Math.floor(durationMs / (activeLines.length + 2)));
@@ -114,7 +144,7 @@ export function BootSequenceGate({
       window.clearTimeout(finishTimer);
       window.clearTimeout(closeTimer);
     };
-  }, [activeLines, bootAlreadySeen, durationMs, sessionKey]);
+  }, [activeLines, durationMs, sessionKey]);
 
   return (
     <>
