@@ -1,0 +1,28 @@
+:root {
+  --bg: #04000d;
+  --bg1: #0a0020;
+  --bg2: #110033;
+  --pink: #ff2d78;
+  --pink2: #ff0055;
+  --cyan: #00e5ff;
+  --cyan2: #00b8cc;
+  --pur: #9d00ff;
+  --pur2: #6600aa;
+  --amber: #ffb700;
+  --text: #d8c8ff;
+  --tdim: #4a3870;
+  --bdr: rgb(157 0 255 / 25%);
+  --bdr2: rgb(0 229 255 / 40%);
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --surface-1: rgb(10 0 32 / 88%);
+  --surface-2: rgb(17 0 51 / 82%);
+  --line-soft: var(--bdr);
+  --neon-cyan: var(--cyan);
+  --neon-magenta: var(--pink);
+  --neon-lime: var(--amber);
+  --muted: #8870b4;
+  --shadow-neon: 0 0 1.2rem rgb(157 0 255 / 30%), 0 0 2.2rem rgb(255 45 120 / 24%);
+  --radius-card: 0;
+}
