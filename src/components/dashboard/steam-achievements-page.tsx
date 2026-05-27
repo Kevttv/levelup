@@ -6,7 +6,7 @@ import type { SteamAchievementsData } from "@/lib/steam/types";
 import { DashboardFooter } from "./dashboard-footer";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardShell } from "./dashboard-shell";
-import { formatHoursFromMinutes, getBarClass } from "./dashboard-utils";
+import { formatHoursFromMinutes, getBarClass, getPersonaLabel } from "./dashboard-utils";
 import { GameCoverImage } from "./game-cover-image";
 import { StatusAlert } from "./status-alert";
 
@@ -33,7 +33,11 @@ export function SteamAchievementsPage({
 
   return (
     <DashboardShell>
-      <DashboardHeader steamId={achievementsData.steamId} activeSection="achievements" />
+      <DashboardHeader
+        steamId={achievementsData.steamId}
+        activeSection="achievements"
+        liveStatusLabel={getPersonaLabel(achievementsData.profile)}
+      />
 
       <div className="wrap">
         {!achievementsData.keyConfigured && (

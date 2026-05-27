@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
-import { getSteamCoverCandidates, getSteamStorePageUrl } from "@/lib/steam/assets";
+import {
+  getSteamCoverCandidates,
+  getSteamModalCoverCandidates,
+  getSteamStorePageUrl,
+} from "@/lib/steam/assets";
 import type { SteamGame } from "@/lib/steam/types";
 
 import { GameCoverImage } from "./game-cover-image";
@@ -32,6 +37,15 @@ type EnrichedGame = {
   engagement: number;
   genre: string;
   artColor: string;
+};
+
+type SteamGameDetails = {
+  appId: number;
+  description?: string;
+  developers: string[];
+  publishers: string[];
+  genres: string[];
+  releaseDate?: string;
 };
 
 const artPalette = [
@@ -81,9 +95,22 @@ export function LibrarySection({
   const [sort, setSort] = useState<SortKey>("hours");
   const [query, setQuery] = useState("");
   const [selectedGame, setSelectedGame] = useState<EnrichedGame | null>(null);
+  const [details, setDetails] = useState<SteamGameDetails | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
 
   const closeDetailsModal = useCallback((): void => {
     setSelectedGame(null);
+    setDetails(null);
+    setDetailsLoading(false);
+    setDetailsError(null);
+  }, []);
+
+  const openDetailsModal = useCallback((game: EnrichedGame): void => {
+    setSelectedGame(game);
+    setDetails(null);
+    setDetailsError(null);
+    setDetailsLoading(true);
   }, []);
 
   useEffect(() => {
@@ -102,6 +129,67 @@ export function LibrarySection({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [selectedGame, closeDetailsModal]);
+
+  useEffect(() => {
+    if (!selectedGame) {
+      return undefined;
+    }
+
+    const selectedGameAppId = selectedGame.game.appid;
+    const abortController = new AbortController();
+
+    async function loadGameDetails(): Promise<void> {
+      try {
+        const response = await fetch(
+          `/api/steam/game-details?appId=${selectedGameAppId}`,
+          {
+            signal: abortController.signal,
+          },
+        );
+
+        if (!response.ok) {
+          throw new Error("Steam details request failed");
+        }
+
+        const payload = (await response.json()) as SteamGameDetails;
+
+        if (!abortController.signal.aborted) {
+          setDetails(payload);
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+
+        if (!abortController.signal.aborted) {
+          setDetailsError("No fue posible cargar la descripcion del juego en este momento.");
+        }
+      } finally {
+        if (!abortController.signal.aborted) {
+          setDetailsLoading(false);
+        }
+      }
+    }
+
+    void loadGameDetails();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [selectedGame]);
+
+  useEffect(() => {
+    if (!selectedGame) {
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selectedGame]);
 
   const enrichedGames = useMemo<EnrichedGame[]>(
     () =>
@@ -149,6 +237,159 @@ export function LibrarySection({
     selectedGame && totalHours > 0
       ? Number((((selectedGame.game.playtime_forever / 60) / totalHours) * 100).toFixed(1))
       : 0;
+
+  const detailsMetadata = details
+    ? [
+        details.releaseDate ? `LANZAMIENTO // ${details.releaseDate}` : null,
+        details.developers.length > 0
+          ? `DEV // ${details.developers.slice(0, 2).join(" · ")}`
+          : null,
+        details.publishers.length > 0
+          ? `PUB // ${details.publishers.slice(0, 2).join(" · ")}`
+          : null,
+        details.genres.length > 0 ? `GENERO // ${details.genres.slice(0, 2).join(" · ")}` : null,
+      ].filter((item): item is string => Boolean(item))
+    : [];
+
+  const detailsDescriptionText = detailsLoading
+    ? "Cargando descripcion oficial de Steam..."
+    : detailsError
+      ? detailsError
+      : details?.description || "Steam no proporciona descripcion para este titulo.";
+
+  const detailsDescriptionClassName = detailsLoading
+    ? "lib-modal-desc-state lib-modal-desc-loading"
+    : detailsError
+      ? "lib-modal-desc-error"
+      : details?.description
+        ? "lib-modal-desc-text"
+        : "lib-modal-desc-state";
+
+  const detailsMetadataDisplay = detailsLoading
+    ? ["LANZAMIENTO // ...", "DEV // ...", "PUB // ..."]
+    : detailsMetadata;
+
+  const modalNode =
+    enableDetailsModal && selectedGame ? (
+      <div
+        className="lib-modal-backdrop"
+        onClick={closeDetailsModal}
+        role="presentation"
+      >
+        <article
+          className="lib-modal panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="library-modal-title"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <header className="lib-modal-head">
+            <div>
+              <p className="lib-modal-tag">FICHA DEL JUEGO</p>
+              <h2 id="library-modal-title" className="lib-modal-title">
+                {selectedGame.game.name}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              className="lib-modal-close"
+              onClick={closeDetailsModal}
+              aria-label="Cerrar ficha"
+            >
+              X
+            </button>
+          </header>
+
+          <div className="lib-modal-body">
+            <div className="lib-modal-cover">
+              <GameCoverImage
+                alt={`${selectedGame.game.name} cover`}
+                sources={getSteamModalCoverCandidates(selectedGame.game)}
+              />
+            </div>
+
+            <div className="lib-modal-content">
+              <div className="lib-kpis lib-kpis-modal">
+                <article className="lib-kpi">
+                  <span>HORAS</span>
+                  <strong>{formatHoursFromMinutes(selectedGame.game.playtime_forever)}</strong>
+                </article>
+                <article className="lib-kpi">
+                  <span>2 SEM.</span>
+                  <strong>{formatHoursFromMinutes(selectedGame.game.playtime_2weeks ?? 0)}</strong>
+                </article>
+                <article className="lib-kpi">
+                  <span>ESTADO</span>
+                  <strong>{getStatusLabel(selectedGame.status)}</strong>
+                </article>
+                <article className="lib-kpi">
+                  <span>GENERO</span>
+                  <strong>{selectedGame.genre}</strong>
+                </article>
+              </div>
+
+              <div className="bar-lbl">
+                <span>PESO EN BIBLIOTECA</span>
+                <span>{selectedGameLibraryShare.toFixed(1)}%</span>
+              </div>
+              <div className="bar-track">
+                <div
+                  className={`bar-fill ${getBarClass(selectedGameLibraryShare)}`}
+                  style={{ width: `${Math.max(selectedGameLibraryShare, 2)}%` }}
+                />
+              </div>
+
+              <div className="bar-lbl">
+                <span>ENGAGEMENT</span>
+                <span>{selectedGame.engagement.toFixed(1)}%</span>
+              </div>
+              <div className="bar-track">
+                <div
+                  className={`bar-fill ${getBarClass(selectedGame.engagement)}`}
+                  style={{ width: `${Math.max(selectedGame.engagement, 2)}%` }}
+                />
+              </div>
+
+              <section className="lib-modal-desc" aria-label="Descripcion del juego">
+                <p className="lib-modal-desc-title">DESCRIPCION</p>
+
+                <div className="lib-modal-desc-body">
+                  <p className={detailsDescriptionClassName}>{detailsDescriptionText}</p>
+                </div>
+
+                <div className="lib-modal-meta">
+                  {detailsMetadataDisplay.map((item) => (
+                    <span
+                      className={`lib-modal-chip ${detailsLoading ? "placeholder" : ""}`}
+                      key={item}
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </section>
+
+              <p className="lib-modal-copy">{getModalNarrative(selectedGame)}</p>
+
+              <div className="lib-modal-actions">
+                <a
+                  className="fbtn cy active"
+                  href={getSteamStorePageUrl(selectedGame.game.appid)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  VER EN STEAM
+                </a>
+                <button type="button" className="fbtn" onClick={closeDetailsModal}>
+                  CERRAR
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    ) : null;
 
   return (
     <section className="reveal delay-2">
@@ -240,7 +481,7 @@ export function LibrarySection({
                 key={game.appid}
                 type="button"
                 className="gcard gcard-btn"
-                onClick={() => setSelectedGame(enrichedGame)}
+                onClick={() => openDetailsModal(enrichedGame)}
               >
                 {content}
               </button>
@@ -261,107 +502,7 @@ export function LibrarySection({
         })}
       </div>
 
-      {enableDetailsModal && selectedGame && (
-        <div
-          className="lib-modal-backdrop"
-          onClick={closeDetailsModal}
-          role="presentation"
-        >
-          <article
-            className="lib-modal panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="library-modal-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="lib-modal-head">
-              <div>
-                <p className="lib-modal-tag">FICHA DEL JUEGO</p>
-                <h2 id="library-modal-title" className="lib-modal-title">
-                  {selectedGame.game.name}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                className="lib-modal-close"
-                onClick={closeDetailsModal}
-                aria-label="Cerrar ficha"
-              >
-                X
-              </button>
-            </header>
-
-            <div className="lib-modal-body">
-              <div className="lib-modal-cover">
-                <GameCoverImage
-                  alt={`${selectedGame.game.name} cover`}
-                  sources={getSteamCoverCandidates(selectedGame.game)}
-                />
-              </div>
-
-              <div className="lib-modal-content">
-                <div className="lib-kpis lib-kpis-modal">
-                  <article className="lib-kpi">
-                    <span>HORAS</span>
-                    <strong>{formatHoursFromMinutes(selectedGame.game.playtime_forever)}</strong>
-                  </article>
-                  <article className="lib-kpi">
-                    <span>2 SEM.</span>
-                    <strong>{formatHoursFromMinutes(selectedGame.game.playtime_2weeks ?? 0)}</strong>
-                  </article>
-                  <article className="lib-kpi">
-                    <span>ESTADO</span>
-                    <strong>{getStatusLabel(selectedGame.status)}</strong>
-                  </article>
-                  <article className="lib-kpi">
-                    <span>GENERO</span>
-                    <strong>{selectedGame.genre}</strong>
-                  </article>
-                </div>
-
-                <div className="bar-lbl">
-                  <span>PESO EN BIBLIOTECA</span>
-                  <span>{selectedGameLibraryShare.toFixed(1)}%</span>
-                </div>
-                <div className="bar-track">
-                  <div
-                    className={`bar-fill ${getBarClass(selectedGameLibraryShare)}`}
-                    style={{ width: `${Math.max(selectedGameLibraryShare, 2)}%` }}
-                  />
-                </div>
-
-                <div className="bar-lbl">
-                  <span>ENGAGEMENT</span>
-                  <span>{selectedGame.engagement.toFixed(1)}%</span>
-                </div>
-                <div className="bar-track">
-                  <div
-                    className={`bar-fill ${getBarClass(selectedGame.engagement)}`}
-                    style={{ width: `${Math.max(selectedGame.engagement, 2)}%` }}
-                  />
-                </div>
-
-                <p className="lib-modal-copy">{getModalNarrative(selectedGame)}</p>
-
-                <div className="lib-modal-actions">
-                  <a
-                    className="fbtn cy active"
-                    href={getSteamStorePageUrl(selectedGame.game.appid)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    VER EN STEAM
-                  </a>
-                  <button type="button" className="fbtn" onClick={closeDetailsModal}>
-                    CERRAR
-                  </button>
-                </div>
-              </div>
-            </div>
-          </article>
-        </div>
-      )}
+      {modalNode && typeof document !== "undefined" && createPortal(modalNode, document.body)}
     </section>
   );
 }

@@ -10,8 +10,24 @@ export interface SteamPlayerSummary {
   loccountrycode?: string;
   realname?: string;
   timecreated?: number;
+  lastlogoff?: number;
   gameextrainfo?: string;
   gameid?: string;
+}
+
+export interface SteamBanSummary {
+  communityBanned: boolean;
+  vacBans: number;
+  gameBans: number;
+  daysSinceLastBan: number;
+  economyBan: string;
+}
+
+export interface SteamAccountSnapshot {
+  steamLevel?: number;
+  lastLogoff?: number;
+  realName?: string;
+  banSummary?: SteamBanSummary;
 }
 
 export interface SteamGame {
@@ -47,6 +63,7 @@ export interface SteamGameAchievementSummary {
 export interface SteamAchievementsData {
   keyConfigured: boolean;
   steamId: string;
+  profile: SteamPlayerSummary | null;
   sampledGames: number;
   summaries: SteamGameAchievementSummary[];
   error?: string;
@@ -56,6 +73,7 @@ export interface SteamDashboardData {
   keyConfigured: boolean;
   steamId: string;
   profile: SteamPlayerSummary | null;
+  accountSnapshot: SteamAccountSnapshot;
   ownedGames: SteamGame[];
   topGames: SteamGame[];
   recentGames: SteamGame[];

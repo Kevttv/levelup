@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import type {
   SteamAchievement,
+  SteamBanSummary,
   SteamAchievementsData,
   SteamDashboardData,
   SteamGame,
@@ -55,6 +56,22 @@ type RecentlyPlayedGamesResponse = {
   };
 };
 
+type SteamLevelResponse = {
+  response?: {
+    player_level?: number;
+  };
+};
+
+type PlayerBansResponse = {
+  players?: Array<{
+    CommunityBanned?: boolean;
+    NumberOfVACBans?: number;
+    NumberOfGameBans?: number;
+    DaysSinceLastBan?: number;
+    EconomyBan?: string;
+  }>;
+};
+
 type PlayerAchievementsResponse = {
   playerstats?: {
     steamID?: string;
@@ -101,6 +118,7 @@ function createEmptyDashboard(
     keyConfigured,
     steamId,
     profile: null,
+    accountSnapshot: {},
     ownedGames: [],
     topGames: [],
     recentGames: [],
@@ -197,6 +215,45 @@ const getRecentlyPlayedGames = cache(async (steamId: string): Promise<SteamGame[
 
   return response.response?.games ?? [];
 });
+
+const getSteamLevel = cache(async (steamId: string): Promise<number | undefined> => {
+  const response = await steamRequestOrNull<SteamLevelResponse>(
+    "IPlayerService/GetSteamLevel/v1",
+    {
+      steamid: steamId,
+    },
+    600,
+  );
+
+  const level = response?.response?.player_level;
+  return typeof level === "number" ? level : undefined;
+});
+
+const getPlayerBanSummary = cache(
+  async (steamId: string): Promise<SteamBanSummary | undefined> => {
+    const response = await steamRequestOrNull<PlayerBansResponse>(
+      "ISteamUser/GetPlayerBans/v1",
+      {
+        steamids: steamId,
+      },
+      600,
+    );
+
+    const player = response?.players?.[0];
+
+    if (!player) {
+      return undefined;
+    }
+
+    return {
+      communityBanned: Boolean(player.CommunityBanned),
+      vacBans: player.NumberOfVACBans ?? 0,
+      gameBans: player.NumberOfGameBans ?? 0,
+      daysSinceLastBan: player.DaysSinceLastBan ?? 0,
+      economyBan: player.EconomyBan ?? "none",
+    };
+  },
+);
 
 const getGameSchemaAchievements = cache(
   async (appId: number): Promise<Map<string, GameSchemaAchievement>> => {
@@ -312,10 +369,12 @@ export const getSteamDashboardData = cache(
     }
 
     try {
-      const [profile, ownedGames, recentGames] = await Promise.all([
+      const [profile, ownedGames, recentGames, steamLevel, banSummary] = await Promise.all([
         getPlayerSummary(normalizedSteamId),
         getOwnedGames(normalizedSteamId),
         getRecentlyPlayedGames(normalizedSteamId),
+        getSteamLevel(normalizedSteamId),
+        getPlayerBanSummary(normalizedSteamId),
       ]);
 
       const topGames = [...ownedGames]
@@ -339,6 +398,12 @@ export const getSteamDashboardData = cache(
         keyConfigured: true,
         steamId: normalizedSteamId,
         profile,
+        accountSnapshot: {
+          steamLevel,
+          lastLogoff: profile?.lastlogoff,
+          realName: profile?.realname?.trim() || undefined,
+          banSummary,
+        },
         ownedGames,
         topGames,
         recentGames,
@@ -372,6 +437,7 @@ export const getSteamAchievementsData = cache(
       return {
         keyConfigured,
         steamId,
+        profile: null,
         sampledGames: 0,
         summaries: [],
         error: "Steam ID is required to load achievement data.",
@@ -382,6 +448,7 @@ export const getSteamAchievementsData = cache(
       return {
         keyConfigured: false,
         steamId: normalizedSteamId,
+        profile: null,
         sampledGames: 0,
         summaries: [],
         error: "Missing STEAM_API_KEY. Add it to .env.local and restart the dev server.",
@@ -389,7 +456,10 @@ export const getSteamAchievementsData = cache(
     }
 
     try {
-      const ownedGames = await getOwnedGames(normalizedSteamId);
+      const [profile, ownedGames] = await Promise.all([
+        getPlayerSummary(normalizedSteamId),
+        getOwnedGames(normalizedSteamId),
+      ]);
       const candidateGames = [...ownedGames]
         .sort((left, right) => right.playtime_forever - left.playtime_forever)
         .filter((game) => game.playtime_forever > 0)
@@ -427,6 +497,7 @@ export const getSteamAchievementsData = cache(
       return {
         keyConfigured: true,
         steamId: normalizedSteamId,
+        profile,
         sampledGames: candidateGames.length,
         summaries,
       };
@@ -434,6 +505,7 @@ export const getSteamAchievementsData = cache(
       return {
         keyConfigured: true,
         steamId: normalizedSteamId,
+        profile: null,
         sampledGames: 0,
         summaries: [],
         error:

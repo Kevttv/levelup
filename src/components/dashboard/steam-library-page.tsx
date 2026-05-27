@@ -5,6 +5,7 @@ import type { SteamDashboardData } from "@/lib/steam/types";
 import { DashboardFooter } from "./dashboard-footer";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardShell } from "./dashboard-shell";
+import { getPersonaLabel } from "./dashboard-utils";
 import { LibrarySection } from "./library-section";
 import { StatusAlert } from "./status-alert";
 
@@ -19,7 +20,11 @@ export function SteamLibraryPage({ dashboardData }: SteamLibraryPageProps): Reac
 
   return (
     <DashboardShell>
-      <DashboardHeader steamId={dashboardData.steamId} activeSection="library" />
+      <DashboardHeader
+        steamId={dashboardData.steamId}
+        activeSection="library"
+        liveStatusLabel={getPersonaLabel(dashboardData.profile)}
+      />
 
       <div className="wrap">
         {!dashboardData.keyConfigured && (

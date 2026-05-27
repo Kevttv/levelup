@@ -83,3 +83,19 @@ export function getSteamCoverCandidates(game: SteamGame): string[] {
     getSteamHeaderUrl(game.appid),
   ];
 }
+
+export function getSteamModalCoverCandidates(game: SteamGame): string[] {
+  return [
+    getSteamSharedHero2xUrl(game.appid),
+    getSteamSharedHeroUrl(game.appid),
+    getSteamSharedCapsuleUrl(game.appid),
+    getSteamSharedFastlyCapsuleUrl(game.appid),
+    getSteamSharedHeaderUrl(game.appid),
+    getSteamSharedFastlyHeaderUrl(game.appid),
+    getSteamCapsuleUrl(game.appid),
+    getSteamHeaderUrl(game.appid),
+    getSteamSharedLibraryCoverUrl(game.appid),
+    getSteamSharedFastlyLibraryCoverUrl(game.appid),
+    getSteamLibraryCoverUrl(game.appid),
+  ];
+}

@@ -5,9 +5,9 @@ import type { SteamDashboardData } from "@/lib/steam/types";
 import { DashboardFooter } from "./dashboard-footer";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardShell } from "./dashboard-shell";
+import { getPersonaLabel } from "./dashboard-utils";
 import { GamesListCard } from "./games-list-card";
 import { PlayerHero } from "./player-hero";
-import { RoadmapPanel } from "./roadmap-panel";
 import { StatusAlert } from "./status-alert";
 
 type SteamDashboardProps = {
@@ -26,7 +26,11 @@ export function SteamDashboard({ dashboardData }: SteamDashboardProps): React.JS
 
   return (
     <DashboardShell>
-      <DashboardHeader steamId={dashboardData.steamId} activeSection="dashboard" />
+      <DashboardHeader
+        steamId={dashboardData.steamId}
+        activeSection="dashboard"
+        liveStatusLabel={getPersonaLabel(dashboardData.profile)}
+      />
 
       <div className="wrap">
         {!dashboardData.keyConfigured && (
@@ -94,7 +98,6 @@ export function SteamDashboard({ dashboardData }: SteamDashboardProps): React.JS
           </div>
         </section>
 
-        <RoadmapPanel />
       </div>
 
       <DashboardFooter />

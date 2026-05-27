@@ -13,10 +13,43 @@ type PlayerHeroProps = {
   dashboardData: SteamDashboardData;
 };
 
+function formatLastSeen(lastLogoff?: number): string {
+  if (!lastLogoff) {
+    return "Ultimo acceso no disponible";
+  }
+
+  return new Date(lastLogoff * 1000).toLocaleString("es-CO", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function PlayerHero({ dashboardData }: PlayerHeroProps): React.JSX.Element {
   const profile = dashboardData.profile;
   const personaLabel = getPersonaLabel(profile);
   const visibilityLabel = getVisibilityLabel(profile);
+  const activeSessionGame = profile?.gameextrainfo?.trim();
+  const steamLevel = dashboardData.accountSnapshot.steamLevel;
+  const realName = dashboardData.accountSnapshot.realName;
+  const banSummary = dashboardData.accountSnapshot.banSummary;
+
+  const hasAnySanction =
+    Boolean(banSummary?.communityBanned) ||
+    (banSummary?.vacBans ?? 0) > 0 ||
+    (banSummary?.gameBans ?? 0) > 0 ||
+    (banSummary?.economyBan?.toLowerCase() || "none") !== "none";
+
+  const securityHeadline = !banSummary
+    ? "Sin visibilidad de sanciones"
+    : hasAnySanction
+      ? "Sanciones registradas"
+      : "Sin sanciones registradas";
+
+  const securityDetail = !banSummary
+    ? "Steam no expone este dato para este perfil"
+    : `VAC ${banSummary.vacBans} | GAME ${banSummary.gameBans} | ECON ${banSummary.economyBan.toUpperCase()}`;
 
   return (
     <section className="hero reveal delay-1">
@@ -59,6 +92,38 @@ export function PlayerHero({ dashboardData }: PlayerHeroProps): React.JSX.Elemen
             ↗ VER PERFIL EN STEAM
           </a>
         )}
+
+        <section className="p-ops" aria-label="Operational profile summary">
+          <p className="p-ops-title">{"// SNAPSHOT OPERATIVO"}</p>
+
+          <div className="p-ops-grid">
+            <article className="p-ops-item">
+              <span className="p-ops-label">EN SESION</span>
+              <p className="p-ops-value">
+                {activeSessionGame || "Sin sesion activa en este momento"}
+              </p>
+              <span className="p-ops-meta">
+                Ult. acceso: {formatLastSeen(dashboardData.accountSnapshot.lastLogoff)}
+              </span>
+            </article>
+
+            <article className="p-ops-item">
+              <span className="p-ops-label">NIVEL DE CUENTA</span>
+              <p className="p-ops-value">
+                {steamLevel !== undefined ? `Nivel ${steamLevel}` : "Nivel no disponible"}
+              </p>
+              <span className="p-ops-meta">
+                {realName ? `Nombre real: ${realName}` : "Nombre real no publico"}
+              </span>
+            </article>
+
+            <article className="p-ops-item">
+              <span className="p-ops-label">SEGURIDAD DE CUENTA</span>
+              <p className="p-ops-value">{securityHeadline}</p>
+              <span className="p-ops-meta">{securityDetail}</span>
+            </article>
+          </div>
+        </section>
       </article>
 
       <aside className="qs-col">

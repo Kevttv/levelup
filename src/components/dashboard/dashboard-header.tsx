@@ -2,15 +2,48 @@ import Link from "next/link";
 
 type DashboardSection = "dashboard" | "library" | "achievements";
 
+type LiveStatusTone = "online" | "busy" | "away" | "offline" | "unknown";
+
 type DashboardHeaderProps = {
   steamId?: string;
   activeSection?: DashboardSection;
+  liveStatusLabel?: string;
 };
+
+function resolveLiveStatusTone(statusLabel: string): LiveStatusTone {
+  const normalizedLabel = statusLabel.trim().toLowerCase();
+
+  if (
+    normalizedLabel === "online" ||
+    normalizedLabel === "looking to trade" ||
+    normalizedLabel === "looking to play"
+  ) {
+    return "online";
+  }
+
+  if (normalizedLabel === "busy") {
+    return "busy";
+  }
+
+  if (normalizedLabel === "away" || normalizedLabel === "snooze") {
+    return "away";
+  }
+
+  if (normalizedLabel === "offline") {
+    return "offline";
+  }
+
+  return "unknown";
+}
 
 export function DashboardHeader({
   steamId,
   activeSection,
+  liveStatusLabel,
 }: DashboardHeaderProps): React.JSX.Element {
+  const resolvedStatusLabel = liveStatusLabel?.trim() ? liveStatusLabel : "Unknown";
+  const liveStatusTone = resolveLiveStatusTone(resolvedStatusLabel);
+
   return (
     <header className="dash-header reveal delay-1">
       <div className="wrap">
@@ -51,9 +84,12 @@ export function DashboardHeader({
                 </Link>
               </nav>
             )}
-            <div className="live-badge" aria-label="Steam status online">
+            <div
+              className={`live-badge status-${liveStatusTone}`}
+              aria-label={`Steam status ${resolvedStatusLabel.toLowerCase()}`}
+            >
               <span className="live-dot" />
-              ONLINE
+              {resolvedStatusLabel.toUpperCase()}
             </div>
           </div>
         </div>
